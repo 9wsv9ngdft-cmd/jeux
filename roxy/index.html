@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Roxy attrape tout !</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;background:#fdf6e9;color:#3b2a1a;touch-action:none}
+#app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.screen{flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+.screen.on{display:flex}
+h1{font-size:28px}
+p{font-size:16px;line-height:1.4;max-width:320px}
+input{font-size:18px;padding:12px 14px;border-radius:14px;border:2px solid #e3c9a3;width:240px;text-align:center;background:#fff}
+button{font-size:18px;font-weight:700;padding:14px 26px;border-radius:16px;border:0;background:#f08a24;color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:#a06a30;font-weight:600;padding:8px}
+#hud{display:flex;justify-content:space-between;padding:10px 16px;font-weight:700;font-size:18px}
+#field{position:relative;flex:1;overflow:hidden;background:linear-gradient(#cfeaff,#eaf7e0 70%,#b9df9a)}
+.it{position:absolute;font-size:34px;line-height:1;pointer-events:none}
+#dog{position:absolute;bottom:10px;font-size:54px;line-height:1;transform:translateX(-50%);transition:transform .05s}
+.pop{position:absolute;font-weight:800;font-size:20px;pointer-events:none;animation:up .7s forwards}
+@keyframes up{to{transform:translateY(-40px);opacity:0}}
+table{border-collapse:collapse;width:100%;max-width:320px;font-size:17px}
+td{padding:8px 6px;border-bottom:1px solid #ecd9bd}
+td:last-child{text-align:right;font-weight:700}
+tr.me{background:#ffe8c7}
+.big{font-size:44px;font-weight:800;color:#f08a24}
+.vers-jeux{color:#a06a30;font-weight:600;min-height:44px;display:inline-flex;align-items:center;padding:0 14px;text-decoration:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="screen on" id="s-home">
+    <div style="font-size:64px">🐶</div>
+    <h1>Roxy attrape tout !</h1>
+    <p>Fais glisser ton doigt pour déplacer Roxy. Attrape 🦴 🎾 🍖 ⭐ et évite les 💩. 30 secondes !</p>
+    <input id="name" maxlength="14" placeholder="Ton prénom">
+    <button id="go">▶️ C'est parti</button>
+    <button class="ghost" id="seeRank">🏆 Classement</button>
+    <span data-retour-jeux=""></span>
+  </div>
+
+  <div class="screen" id="s-game" style="padding:0;gap:0;justify-content:stretch;align-items:stretch">
+    <div id="hud"><span id="who"></span><span>⏱️ <span id="time">30</span></span><span>🪙 <span id="score">0</span></span></div>
+    <div id="field"><div id="dog">🐕</div></div>
+  </div>
+
+  <div class="screen" id="s-end">
+    <div style="font-size:48px">🎉</div>
+    <p id="endName"></p>
+    <div class="big" id="endScore"></div>
+    <p id="endMsg"></p>
+    <button id="again">🔁 Au suivant !</button>
+    <button class="ghost" id="seeRank2">🏆 Classement</button>
+  </div>
+
+  <div class="screen" id="s-rank">
+    <h1>🏆 Classement</h1>
+    <table id="rank"></table>
+    <button id="back">← Accueil</button>
+    <button class="ghost" id="reset">Remettre à zéro</button>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const ITEMS=[["🦴",1,5],["🎾",2,3],["🍖",3,2],["⭐",5,1],["💩",-4,3]];
+const POOL=[];ITEMS.forEach(([e,p,w])=>{for(let i=0;i<w;i++)POOL.push([e,p])});
+let scores=[];try{scores=JSON.parse(localStorage.getItem("roxyScores")||"[]")}catch(e){}
+const save=()=>{try{localStorage.setItem("roxyScores",JSON.stringify(scores))}catch(e){}};
+let player="",score=0,left=30,items=[],dogX=0,last=0,spawnT=0,running=false,timer;
+
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id))}
+function best(){const m={};scores.forEach(s=>{if(!m[s.n]||s.s>m[s.n])m[s.n]=s.s});return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function drawRank(hl){
+  const b=best(),medal=["🥇","🥈","🥉"];
+  $("rank").innerHTML=b.length?b.map(([n,s],i)=>`<tr class="${n===hl?"me":""}"><td>${medal[i]||i+1+"."} ${n.replace(/</g,"&lt;")}</td><td>${s} 🪙</td></tr>`).join(""):"<tr><td>Personne n'a encore joué !</td></tr>";
+}
+function start(){
+  player=$("name").value.trim();if(!player){$("name").focus();$("name").style.borderColor="#e44";return}
+  $("name").style.borderColor="";
+  score=0;left=30;items.forEach(i=>i.el.remove());items=[];
+  show("s-game");$("who").textContent=player;$("score").textContent=0;$("time").textContent=30;
+  const f=$("field");dogX=f.clientWidth/2;moveDog(dogX);
+  running=true;last=performance.now();spawnT=0;requestAnimationFrame(loop);
+  timer=setInterval(()=>{left--;$("time").textContent=left;if(left<=0)end()},1000);
+}
+function moveDog(x){const w=$("field").clientWidth;dogX=Math.max(25,Math.min(w-25,x));$("dog").style.left=dogX+"px"}
+function loop(t){
+  if(!running)return;
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  const f=$("field"),W=f.clientWidth,H=f.clientHeight,speedUp=1+(30-left)/20;
+  spawnT-=dt;if(spawnT<=0){spawnT=.55/speedUp;const [e,p]=POOL[Math.random()*POOL.length|0];
+    const el=document.createElement("div");el.className="it";el.textContent=e;f.appendChild(el);
+    items.push({el,p,x:20+Math.random()*(W-60),y:-40,v:(140+Math.random()*80)*speedUp})}
+  const dogY=H-60;
+  items=items.filter(it=>{
+    it.y+=it.v*dt;it.el.style.transform=`translate(${it.x}px,${it.y}px)`;
+    if(it.y>dogY-30&&it.y<dogY+30&&Math.abs(it.x+17-dogX)<42){
+      score=Math.max(0,score+it.p);$("score").textContent=score;pop(it.x,it.y,it.p);it.el.remove();
+      if(navigator.vibrate)try{navigator.vibrate(it.p<0?80:15)}catch(e){}
+      return false}
+    if(it.y>H){it.el.remove();return false}return true});
+  requestAnimationFrame(loop);
+}
+function pop(x,y,p){const d=document.createElement("div");d.className="pop";d.textContent=(p>0?"+":"")+p;d.style.left=x+"px";d.style.top=y+"px";d.style.color=p>0?"#2a9d3f":"#d33";$("field").appendChild(d);setTimeout(()=>d.remove(),700)}
+function end(){
+  running=false;clearInterval(timer);
+  const prev=best().find(([n])=>n===player);
+  scores.push({n:player,s:score,d:Date.now()});save();
+  const b=best(),rank=b.findIndex(([n])=>n===player)+1;
+  $("endName").textContent=player+", tu as gagné";
+  $("endScore").textContent=score+" 🪙";
+  $("endMsg").textContent=(!prev||score>prev[1]?"Nouveau record ! ":"")+"Tu es "+(rank===1?"1er 🥇":rank+"e")+" au classement.";
+  $("name").value="";show("s-end");
+}
+const f=$("field");
+const drag=e=>{if(!running)return;e.preventDefault();const r=f.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left;moveDog(x)};
+f.addEventListener("touchstart",drag,{passive:false});f.addEventListener("touchmove",drag,{passive:false});
+f.addEventListener("mousemove",drag);
+document.addEventListener("keydown",e=>{if(!running)return;if(e.key==="ArrowLeft")moveDog(dogX-30);if(e.key==="ArrowRight")moveDog(dogX+30)});
+$("go").onclick=start;$("name").onkeydown=e=>{if(e.key==="Enter")start()};
+$("again").onclick=()=>{show("s-home");$("name").focus()};
+$("seeRank").onclick=$("seeRank2").onclick=()=>{drawRank(player);show("s-rank")};
+$("back").onclick=()=>show("s-home");
+let resetArm=false;$("reset").onclick=e=>{if(!resetArm){resetArm=true;e.target.textContent="Sûr ? Touche encore";setTimeout(()=>{resetArm=false;e.target.textContent="Remettre à zéro"},3000);return}
+  scores=[];save();drawRank();resetArm=false;e.target.textContent="Remettre à zéro"};
+</script>
+<script src="../outils/hors-claude.js"></script>
+</body>
+</html>

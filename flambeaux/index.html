@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Flambeaux</title>
+<meta name="claude:search" content="Jeu de ski 3D pour smartphone, jouable d'un seul pouce : une descente aux flambeaux dans une montagne enneigée, du coucher du soleil jusqu'à l'aube. On rassemble une file de skieurs, on évite sapins, crevasses et séracs, on allume des braseros. Neige qui scintille, traces, aurores boréales, village de chalets. Genre : descente sans fin, runner, jeu d'hiver.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1632">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="vue" tabindex="0" aria-label="Piste enneigée. Glisse le pouce à gauche ou à droite pour tourner, balaye vers le haut pour sauter."></canvas>
+
+<div id="charge"><svg class="lueur" viewBox="0 0 32 46" aria-hidden="true"><path d="M17 0c2 8 13 14 13 28 0 10-6 17-14 17S2 39 2 29C2 20 9 17 9 9c5 3 6 8 6 12 3-5 4-13 2-21z"/></svg><h1>Flambeaux</h1><p id="etat" role="status">La neige se pose…</p></div>
+
+<div id="hud" class="ombre" hidden>
+  <button id="b-pause" aria-label="Mettre en pause"><svg width="20" height="22" viewBox="0 0 20 22"><path d="M2 1h5v20H2zM13 1h5v20h-5z"/></svg></button>
+  <div id="score" class="gros">0</div>
+  <div id="file"><span id="jauge" aria-hidden="true"><svg class="vide" viewBox="0 0 32 46"><path d="M17 0c2 8 13 14 13 28 0 10-6 17-14 17S2 39 2 29C2 20 9 17 9 9c5 3 6 8 6 12 3-5 4-13 2-21z"/></svg><svg class="plein" viewBox="0 0 32 46"><path d="M17 0c2 8 13 14 13 28 0 10-6 17-14 17S2 39 2 29C2 20 9 17 9 9c5 3 6 8 6 12 3-5 4-13 2-21z"/></svg></span><span id="nb">×3</span></div>
+  <div id="cap"><b id="dist">0 m</b><span id="but"></span></div>
+</div>
+<div id="annonces" class="ombre" aria-live="polite"></div>
+<div id="geste" class="ombre" hidden><i></i><span></span></div>
+
+<section id="accueil" class="ombre" hidden>
+  <h1 class="lecteur">Flambeaux</h1>
+  <div class="rang"><div class="bourse" data-retour-jeux=""><svg viewBox="0 0 32 46" aria-hidden="true"><path d="M17 0c2 8 13 14 13 28 0 10-6 17-14 17S2 39 2 29C2 20 9 17 9 9c5 3 6 8 6 12 3-5 4-13 2-21z"/></svg><span id="bourse">0</span></div>
+    <claude-share hidden><button class="rond" aria-label="Partager le jeu"><svg width="24" height="26" viewBox="0 0 24 26"><path d="M12 0l6 6.200-1.800 1.700-3-3.100V17h-2.400V4.800l-3 3.100L6 6.200zM2 11h5v2.400H4.400V23.600h15.200V13.400H17V11h5v15H2z"/></svg></button></claude-share>
+    <button id="b-reg" class="rond" aria-label="Réglages"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 5h9.2a3.4 3.4 0 0 1 6.6 0H23v2.4h-4.2a3.4 3.4 0 0 1-6.6 0H3zM3 18.600h3.200a3.400 3.400 0 0 1 6.600 0H23V21H12.800a3.400 3.400 0 0 1-6.600 0H3zM3 11.800h20v2.400H3z"/></svg></button></div>
+  <div><p id="appel">Touche la neige pour partir<span id="record"></span></p>
+  <nav class="menu">
+    <button id="b-flammes"><svg viewBox="0 0 32 46"><path d="M17 0c2 8 13 14 13 28 0 10-6 17-14 17S2 39 2 29C2 20 9 17 9 9c5 3 6 8 6 12 3-5 4-13 2-21z"/></svg>Flammes</button>
+    <button id="b-defis"><svg viewBox="0 0 28 28"><path d="M6 1h2.400v26H6zM10 3l15 5.500L10 14z"/></svg>Défis</button>
+    <button id="b-aide"><svg viewBox="0 0 28 28"><path d="M9 14V5.500a2.300 2.300 0 0 1 4.600 0V12l7.200 1.500c1.700.4 2.700 1.900 2.400 3.600L22 23c-.4 2-1.900 3.500-4 3.500h-4.600c-1.300 0-2.500-.6-3.300-1.700l-5.400-7.300c-.7-1-.5-2.300.4-3 1-.7 2.300-.6 3.100.300z"/></svg>Jouer</button>
+  </nav></div>
+</section>
+
+<div id="voile" class="voile" hidden></div>
+<section id="feuille" class="feuille" role="dialog" aria-modal="true" hidden></section>
+
+<section id="pause" hidden><div><h2>Pause</h2><button class="panneau" id="b-suite">Reprendre</button><button class="simple" id="b-refaire">Recommencer la descente</button><button class="simple" id="b-regp">Réglages</button><button class="simple" id="b-quitter">Retour à l’accueil</button></div></section>
+
+<section id="fin" hidden>
+  <canvas id="carte" width="840" height="1130" role="img" aria-label="Carte postale de ta descente"></canvas>
+  <div class="blocfin"><p class="mot" id="mot"></p><div class="gros total" id="total">0</div><div class="detail" id="detail"></div><p id="reussis"></p></div>
+  <div class="actions"><button class="panneau" id="b-encore">Repartir</button><div class="deux"><button class="simple" id="b-accueil">Accueil</button><button class="simple" id="b-garder" hidden>Garder la carte</button></div></div>
+</section>
+<script type="module" src="js/main.js"></script>
+<script src="../outils/hors-claude.js"></script>
+</body>
+</html>

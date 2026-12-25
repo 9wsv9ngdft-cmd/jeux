@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>La salle de jeux</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Tous nos jeux au même endroit : touche une affiche et joue.">
+<meta name="theme-color" content="#10243f">
+<meta property="og:title" content="La salle de jeux">
+<meta property="og:description" content="Touche une affiche et joue.">
+<meta property="og:image" content="https://9wsv9ngdft-cmd.github.io/jeux/images/bataille.jpg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="images/icone-192.png">
+<link rel="apple-touch-icon" href="images/icone-180.png">
+<style>
+@font-face{font-family:Grandstander;src:url(polices/grandstander.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--nuit:#10243f;--neige:#f7f4ec;--encre:#18273d;--rouge:#d8392b;--or:#f6bd4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(#10243f,#29406b 45%,#7a5a80 78%,#c98a78);background-color:var(--nuit);color:var(--neige);font:500 18px/1.35 Grandstander,"Trebuchet MS",sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+main,header,footer{width:min(1120px,100%);margin:auto;padding:0 max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:calc(24px + env(safe-area-inset-top));padding-bottom:28px}
+h1{font-weight:900;font-size:clamp(36px,11vw,68px);line-height:.95;margin:0;text-wrap:balance}
+#de{flex:none;font:700 16px/1.1 Grandstander,sans-serif;color:var(--neige);background:none;border:0;padding:4px;cursor:pointer;display:grid;justify-items:center;gap:6px;min-width:84px}
+#de svg{width:66px;height:70px;display:block}
+#de.roule svg{animation:roule .7s cubic-bezier(.3,.8,.4,1)}
+@keyframes roule{50%{transform:translateY(-22px) rotate(220deg)}100%{transform:rotate(360deg)}}
+.jeux{list-style:none;margin:0;padding:0;display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
+.jeu{position:relative;display:flex;flex-direction:column;height:100%;background:var(--neige);color:var(--encre);text-decoration:none;border-radius:6px 6px 16px 16px;transition:transform .15s}
+.jeu:active{transform:scale(.98)}
+.jeu>svg{position:absolute;left:-5px;top:-11px;width:calc(100% + 10px);height:30px;fill:#fff;z-index:1}
+.jeu .im{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:6px 6px 0 0}
+.jeu div{padding:14px 16px 15px;display:flex;flex-direction:column;flex:1}
+h2{font-weight:900;font-size:26px;line-height:1.05;margin:0 0 5px;text-wrap:balance}
+.jeu p{margin:0 0 10px;text-wrap:pretty}
+.jeu small{margin-top:auto;font-size:16px;font-weight:700;color:#a72a1f}
+.choisi{outline:5px solid var(--or);outline-offset:4px}
+:focus-visible{outline:4px solid var(--or);outline-offset:4px}
+.roxy{background:linear-gradient(#cfeaff,#eaf7e0 70%,#b9df9a);display:grid!important;place-content:center;font-size:clamp(50px,17vw,74px);text-align:center;line-height:1.15}
+footer{padding-top:44px;padding-bottom:calc(36px + env(safe-area-inset-bottom))}
+details{background:#0c1015;border-radius:14px;max-width:640px;margin:auto}
+summary{padding:18px;font-weight:700;cursor:pointer;min-height:56px}
+details .jeu{background:#0c1015;color:#dfe7e8;border-radius:0 0 14px 14px}details .jeu .im{border-radius:0}details .jeu small{color:#ff9d8f}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="neige" viewBox="0 0 330 30" preserveAspectRatio="none"><path d="M6 11C8 3 30 5 48 4 90 0 130 6 170 3c50-4 100 3 140 1 12 0 18 3 17 10-1 8-10 9-14 3-8-7-15 0-20 6-6 7-16 5-19-2-6-7-20-5-30-4-14 1-16 11-26 10-9-1-8-10-18-10-28-1-46 2-66 0-12-1-12 8-22 8s-10-8-20-9c-14 0-26 2-36 1-9 0-9 9-18 8-8-1-8-9-16-9-10 1-19 4-16-5z"/></symbol></svg>
+<header>
+  <h1>La salle de&nbsp;jeux</h1>
+  <button id="de" type="button"><svg viewBox="0 0 66 70" aria-hidden="true"><rect x="5" y="12" width="56" height="54" rx="12" fill="#d8392b"/><g fill="#fff"><circle cx="20" cy="33" r="5"/><circle cx="46" cy="33" r="5"/><circle cx="33" cy="42" r="5"/><circle cx="20" cy="53" r="5"/><circle cx="46" cy="53" r="5"/><path d="M3 17C3 5 16 4 33 4s30 1 30 13c0 8-8 8-11 2-4-4-8 0-10 3-3 5-10 4-11-1-3-5-9-3-12 0-5 6-16 5-16-4z"/></g></svg>Au hasard</button>
+</header>
+<main><ul class="jeux" id="liste"></ul></main>
+<footer>
+  <details><summary>Pour les adultes, la nuit (18+)</summary><div id="nuit"></div></details>
+</footer>
+<script>
+// Pour ajouter un jeu : une ligne de plus ici, et son image (960 x 640) dans images/.
+const SITE = 'https://9wsv9ngdft-cmd.github.io/';
+const JEUX = [
+  { nom: 'La Bataille du Réveillon', lien: SITE + 'bataille-reveillon/', image: 'bataille', texte: 'Des lutins, des cadeaux et une pluie de boules de neige.', info: '1 à 6 joueurs, 90 secondes' },
+  { nom: 'Effet boule de neige', lien: SITE + 'boule-de-neige/', image: 'boule', texte: 'Dévale la montagne, ramasse tout, décroche la lune.', info: '1 à 8 joueurs, 1 minute' },
+  { nom: 'Flambeaux', lien: 'flambeaux/', image: 'flambeaux', texte: 'Une descente à ski dans la nuit, jusqu’à l’aube.', info: 'Seul, d’un seul pouce' },
+  { nom: 'Un, deux, trois, saumon', lien: 'un-deux-trois-saumon/', image: 'saumon', texte: 'Un chat, une table de fête et un papi qui ronfle.', info: 'Seul, quelques minutes' },
+  { nom: 'Toits en fête', lien: SITE + 'toits-en-tete/', image: 'toits', texte: 'Un cadeau dans chaque cheminée, sans se tromper.', info: 'Seul, à un doigt' },
+  { nom: 'Valsourde', lien: 'valsourde/', image: 'valsourde', texte: '1953. Le village va être noyé, et il y a un mort de trop.', info: 'Enquête, prends ton temps' },
+  { nom: 'Roxy attrape tout !', lien: 'roxy/', emoji: '🦴 🎾<br>🐕', texte: 'Attrape les os et les balles. Évite le reste.', info: 'Chacun son tour, 30 secondes' },
+];
+const NUIT = { nom: 'La Relève', lien: SITE + 'la-releve/', image: 'releve', texte: 'Horreur. Tu surveilles des archives, seul, avec un casque.', info: 'Interdit aux moins de 18 ans. Ouvert de 22 h à 4 h.' };
+const carte = (j, neige) => `<a class="jeu" href="${j.lien}">${neige ? '<svg aria-hidden="true"><use href="#neige"/></svg>' : ''}${j.image ? `<img class="im" src="images/${j.image}.jpg" alt="" width="960" height="640">` : `<span class="im roxy" aria-hidden="true">${j.emoji}</span>`}<div><h2>${j.nom}</h2><p>${j.texte}</p><small>${j.info}</small></div></a>`;
+document.getElementById('liste').innerHTML = JEUX.map((j) => `<li>${carte(j, true)}</li>`).join('');
+document.getElementById('nuit').innerHTML = carte(NUIT, false);
+const de = document.getElementById('de'); let der = -1;
+de.addEventListener('click', () => {
+  const L = [...document.querySelectorAll('#liste .jeu')]; let i; do i = Math.random() * L.length | 0; while (i === der); der = i;
+  L.forEach((a) => a.classList.remove('choisi')); de.classList.remove('roule'); void de.offsetWidth; de.classList.add('roule');
+  const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  setTimeout(() => { L[i].classList.add('choisi'); L[i].scrollIntoView({ block: 'center', behavior: calme ? 'auto' : 'smooth' }); L[i].focus({ preventScroll: true }); }, calme ? 0 : 650);
+});
+</script>
+</body>
+</html>

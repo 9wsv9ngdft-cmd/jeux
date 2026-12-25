@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Un, deux, trois, saumon</title>
+<meta name="claude:search" content="Petit jeu d’adresse à un doigt, sur le principe de un, deux, trois, soleil. Un chat traverse la table du réveillon pour voler les plats pendant qu’Octave ronfle ; on appuie pour avancer, on lâche quand sa moustache frémit, et le chat se déguise en théière. Sept plats, neuf vies, dessin animé, salle à manger bleu canard. Autres noms : jeu d’infiltration, red light green light.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Grandstander;src:url(../polices/grandstander.woff2) format("woff2");font-weight:100 900;font-display:swap}
+.vers-jeux{color:#cbbfd0;font-size:17px;min-height:44px;display:inline-flex;align-items:center;padding:0 14px}
+:root{color-scheme:dark;--wall:#13565b;--ink:#231d2b;--cream:#fff6e4;--must:#f2b134;--red:#d9402f}
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{margin:0;background:var(--wall);color:var(--cream);font:500 19px/1.35 Grandstander,"Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:700 20px/1 Grandstander,"Trebuchet MS",sans-serif;min-height:56px;padding:4px 26px 0;border:0;border-radius:28px;background:var(--must);color:var(--ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+#son{position:fixed;right:12px;top:12px;width:46px;min-height:46px;height:46px;padding:0;display:grid;place-items:center;background:#0c3f44;color:var(--cream)}
+#son svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}#son[aria-pressed=false]{opacity:.5}
+#ecran{position:fixed;left:0;right:0;bottom:0;padding:26px 24px max(26px,4vh);display:grid;justify-items:center;gap:12px;text-align:center;background:var(--ink);border-radius:26px 26px 0 0}
+#ecran[hidden]{display:none}
+h1{font-weight:900;font-size:clamp(35px,10vw,50px);line-height:.98;margin:0;text-wrap:balance}
+#ecran p{margin:0;max-width:27em;text-wrap:pretty}#ecran small{font-size:16px;color:#cbbfd0}
+</style></head><body>
+<canvas id="c" aria-label="Un chat sur une table de réveillon, et Octave qui dort derrière"></canvas>
+<button id="son" aria-pressed="true" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4zM16 9q2.500 3 0 6M18.500 6.500q5 5.500 0 11"/></svg></button>
+<div id="ecran" role="dialog" aria-live="polite"><h1 id="h">Un, deux, trois, saumon</h1><p id="p">Octave dort. La table est pleine. Garde le doigt appuyé pour avancer, lâche dès que sa moustache frémit.</p><button id="b">À pas de loup</button><small id="s">Sept plats, neuf vies. Avec le son, c’est mieux : écoute-le ronfler.</small><span data-retour-jeux=""></span></div>
+<script src="jeu.js"></script>
+<script src="../outils/hors-claude.js"></script>
+</body></html>
