@@ -38,6 +38,25 @@ h2{font-size:13px;font-weight:700;color:var(--or);margin:22px 4px 8px;letter-spa
 .act+.act{margin-top:14px;padding-top:14px;border-top:1px solid #3e2716}
 #idle{font-size:22px;font-weight:800}
 </style>
+<style>
+#plug{display:none;border:2px solid var(--or)}
+#plug ol{margin:8px 0 0;padding-left:22px}#plug li{margin:4px 0}
+.btn{display:block;width:100%;font:700 18px system-ui;padding:14px;border:0;border-radius:12px;background:var(--gold);color:#2a1a05;margin-top:12px;cursor:pointer}
+#cmsg{font-size:14px;margin-top:8px;color:var(--up);min-height:1em}
+#cbox{display:none;width:100%;height:90px;margin-top:8px;font:12px monospace;background:#24140a;color:var(--ink);border-radius:8px;border:1px solid #4a3020}
+</style>
+<div class="card" id="plug">
+ <b class="gd" id="plugT">Brancher le jeu (sur l'ordi)</b>
+ <ol>
+  <li>Sur l'ordi, ouvre <b>cette même page</b> et clique le bouton ci-dessous.</li>
+  <li>Ouvre le jeu, appuie sur <b>F12</b>, onglet <b>Console</b>.</li>
+  <li><b>Ctrl+V</b> puis <b>Entrée</b>. (Si Chrome refuse : tape <code>allow pasting</code>, Entrée, recolle.)</li>
+ </ol>
+ <div class="mu" style="font-size:14px;margin-top:6px">À refaire à chaque fois que tu rouvres le jeu.</div>
+ <button class="btn" id="cbtn">Copier le code pour le jeu</button>
+ <div id="cmsg"></div><textarea id="cbox" readonly></textarea>
+</div>
+
 <h2>MAINTENANT</h2>
 <div class="card" id="now"><div class="mu">En attente du jeu…</div></div>
 
@@ -83,10 +102,398 @@ h2{font-size:13px;font-weight:700;color:var(--or);margin:22px 4px 8px;letter-spa
 <h2>LE JEU</h2>
 <div class="card" id="jeu"><div class="mu">—</div></div>
 
-<div id="cfg">Code de l'écran (le même que dans le code ÉCRAN)
+<details id="cfg"><summary>Réglages</summary>Code de liaison (ne change que si tu sais pourquoi)
  <input id="topic" autocomplete="off" autocapitalize="off" spellcheck="false">
-</div>
+</details>
 
+<script type="text/plain" id="tool">(()=>{
+const MODE='%%MODE%%',TOPIC='%%TOPIC%%';
+if(window.__ccsh){if(MODE==='full')window.__ccsh.toggle();return}
+if(typeof Game==='undefined'||!Game.Objects||!Game.Objects.Bank){alert('Lance ce favori sur la page de Cookie Clicker.');return}
+const MODES=['Stable','Hausse lente','Baisse lente','Hausse rapide','Baisse rapide','Chaotique'];
+const ARR=['→','↗','↘','⇈','⇊','↯'];
+const KEY='ccsh_v1';
+const st={buy:50,sell:150,edge:10,notify:true,sort:'sig',x:null,y:null,cost:{},min:false,real:0};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const seen={},sig={},rows={},AN={};
+let lastT=0,lastC='',lastCT=0,order='',serial=null,writer=null,lastSent=null,session=0,anKey='',queue=[];
+const fmt=v=>'$'+(+v).toFixed(2);
+const pc=(v,d=0)=>(v>0?'+':'')+(v*100).toFixed(d)+'%';
+
+/* ---- Modèle du marché : copie de M.tick du jeu, pour un bien ---- */
+const R=Math.random;
+function step(s,rest,lvl,dB){
+ s.d*=0.97+0.01*dB;
+ const m=s.m;
+ if(m===0){s.d*=0.95;s.d+=0.05*(R()-0.5)}
+ else if(m===1){s.d*=0.99;s.d+=0.05*(R()-0.1)}
+ else if(m===2){s.d*=0.99;s.d-=0.05*(R()-0.1)}
+ else if(m===3){s.d+=0.15*(R()-0.1);s.v+=R()*5}
+ else if(m===4){s.d-=0.15*(R()-0.1);s.v-=R()*5}
+ else s.d+=0.3*(R()-0.5);
+ s.v+=(rest-s.v)*0.01;
+ if(R()<0.1+0.1*dB){const gP=R();if(R()<gP){const gD=(R()-0.5)*2;s.v-=(1+s.d*R()**3*7)*gD;s.v-=gD*(1+R()**3*7);s.d+=gD*(1+R()*4);s.u=0}}
+ s.v+=((R()-0.5)*2)**11*3;
+ s.d+=0.1*(R()-0.5);
+ if(R()<0.15)s.v+=(R()-0.5)*3;
+ if(R()<0.03)s.v+=(R()-0.5)*(10+10*dB);
+ if(R()<0.1)s.d+=(R()-0.5)*(0.3+0.2*dB);
+ if(s.m===5){if(R()<0.5)s.v+=(R()-0.5)*10;if(R()<0.2)s.d=(R()-0.5)*(2+6*dB)}
+ if(s.m===3&&R()<0.3){s.d+=(R()-0.5)*0.1;s.v+=(R()-0.7)*10}
+ if(s.m===3&&R()<0.03)s.m=4;
+ if(s.m===4&&R()<0.3){s.d+=(R()-0.5)*0.1;s.v+=(R()-0.3)*10}
+ if(s.v>100+(lvl-1)*3&&s.d>0)s.d*=0.9;
+ s.v+=s.d;
+ if(s.v<5)s.v+=(5-s.v)*0.5;
+ if(s.v<5&&s.d<0)s.d*=0.95;
+ if(s.v<1)s.v=1;
+ s.u--;
+ if(s.u<=0){s.u=Math.floor(10+R()*(690-200*dB));if(R()<dB&&R()<0.5)s.m=5;else if(R()<0.7&&(s.m===3||s.m===4))s.m=5;else s.m=[0,1,1,2,2,3,4,5][Math.floor(R()*8)]}
+}
+const GAINS=[0.03,0.06,0.1,0.15,0.2,0.3,0.4,0.6,0.8,1,1.5,2];
+function analyse(g,o){
+ const N=o.N||300,H=o.H||120,base=g.v*o.ov,K=GAINS.length;
+ const f5=new Float64Array(N),am=new Float64Array(N),hT=new Float64Array(GAINS.length);
+ const hit=new Float64Array(K),sumR=new Float64Array(K),sumT=new Float64Array(K),hHit=new Float64Array(K),hSum=new Float64Array(K);
+ let up5=0;
+ for(let n=0;n<N;n++){
+  const s={v:g.v,d:g.d,m:g.m,u:g.u},dB=new Int8Array(K),dH=new Int8Array(K);let mn=g.v,mt=0;
+  for(let t=1;t<=H;t++){
+   step(s,g.rest,o.lvl,o.dB);
+   if(t===5){f5[n]=s.v;if(s.v>g.v)up5++}
+   if(t<=30&&s.v<mn){mn=s.v;mt=t}
+   for(let k=0;k<K;k++){
+    if(!dB[k]&&s.v>=base*(1+GAINS[k])){dB[k]=1;hit[k]++;sumR[k]+=s.v/base-1;sumT[k]+=t}
+    if(!dH[k]&&s.v>=g.v*(1+GAINS[k])){dH[k]=1;hHit[k]++;hSum[k]+=s.v/g.v-1;hT[k]+=t}
+   }
+  }
+  am[n]=mt;
+  for(let k=0;k<K;k++){if(!dB[k]){sumR[k]+=s.v/base-1;sumT[k]+=H}if(!dH[k])hSum[k]+=s.v/g.v-1}
+ }
+ let bk=0,bs=-1e9;for(let k=0;k<K;k++){const sc=(sumR[k]/N)/Math.max(sumT[k]/N,10);if(sc>bs){bs=sc;bk=k}}
+ let hk=0;for(let k=1;k<K;k++)if(hSum[k]>hSum[hk])hk=k;
+ const sam=Array.from(am).sort((a,b)=>a-b);
+ const s5=Array.from(f5).sort((a,b)=>a-b),q=p=>s5[Math.floor(p*(N-1))];
+ return{m5:q(.5),lo5:q(.1),hi5:q(.9),pUp5:up5/N,
+  buy:{target:base*(1+GAINS[bk]),er:sumR[bk]/N,et:sumT[bk]/N,p:hit[bk]/N},
+  hold:{target:g.v*(1+GAINS[hk]),er:hSum[hk]/N,p:hHit[hk]/N,t:hHit[hk]?hT[hk]/hHit[hk]:null},
+  dipT:sam[Math.floor(N/2)]};
+}
+function aura(){try{return Game.auraMult('Supreme Intellect')||0}catch(e){return 0}}
+function schedule(M){
+ const key=(M.ticks!=null?M.ticks:M.goodsById.map(g=>g.val.toFixed(3)).join())+'|'+Game.Objects.Bank.level+'|'+(M.brokers||0);
+ if(key===anKey)return;anKey=key;
+ const o={lvl:Game.Objects.Bank.level,dB:aura(),ov:1+0.01*(20*Math.pow(0.95,M.brokers||0)),N:300,H:120};
+ queue=M.goodsById.filter(g=>g&&!g.hidden).map(g=>({g,o,key}));
+ setTimeout(work,0);
+}
+function work(){
+ const j=queue.shift();if(!j)return;
+ if(j.key===anKey){const g=j.g;AN[g.id]=analyse({v:g.val,d:g.d,m:g.mode,u:g.dur,rest:Game.Objects.Bank.minigame.getRestingVal(g.id)},j.o)}
+ if(queue.length)setTimeout(work,15);else run();
+}
+
+/* ---- Panneau ---- */
+const css=`#ccsh{position:fixed;z-index:100000000;top:60px;right:12px;width:min(960px,96vw);max-height:84vh;display:flex;flex-direction:column;background:rgba(24,14,8,.95);color:#f4e6d2;font:12px/1.35 Tahoma,Arial,sans-serif;border:2px solid #b5793a;border-radius:8px;box-shadow:0 8px 30px #000a}
+#ccsh *{box-sizing:border-box}
+#ccsh .hd{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#3a2213;cursor:move;user-select:none;border-radius:6px 6px 0 0;touch-action:none}
+#ccsh .hd b{font-size:14px;color:#ffd08a;flex:1}
+#ccsh button{font:inherit;color:#fff;background:#6b4123;border:1px solid #b5793a;border-radius:4px;padding:3px 7px;cursor:pointer}
+#ccsh button:hover{background:#8a5530}
+#ccsh button.on{background:#1f6b2e}
+#ccsh .opt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px 8px;border-bottom:1px solid #5a3a22}
+#ccsh input[type=number]{width:52px;font:inherit;background:#1a0f08;color:#fff;border:1px solid #6b4123;border-radius:3px;padding:2px 4px}
+#ccsh select{font:inherit;background:#1a0f08;color:#fff;border:1px solid #6b4123}
+#ccsh .game{padding:6px 8px;border-bottom:1px solid #5a3a22;display:flex;flex-wrap:wrap;gap:6px 14px;background:#24150b}
+#ccsh .game b{color:#ffd08a}#ccsh .al{background:#c8461f;color:#fff;font-weight:bold;padding:1px 6px;border-radius:3px;animation:ccshb 1s infinite alternate}@keyframes ccshb{to{background:#ff8a3d}}
+#ccsh .top{padding:6px 8px;border-bottom:1px solid #5a3a22;display:flex;flex-wrap:wrap;gap:6px 16px}
+#ccsh .top b{color:#ffd08a}
+#ccsh .bd{overflow:auto}
+#ccsh table{border-collapse:collapse;width:100%;white-space:nowrap}
+#ccsh th{position:sticky;top:0;background:#2a180c;color:#d9b48a;font-weight:normal;text-align:right;padding:4px 6px}
+#ccsh td{padding:3px 6px;text-align:right;border-top:1px solid #3a2416}
+#ccsh td:first-child,#ccsh th:first-child{text-align:left}
+#ccsh .up{color:#7ee08a}#ccsh .dn{color:#ff7d6b}#ccsh .mu{color:#9c8670}
+#ccsh .bar{display:inline-block;width:40px;height:6px;background:#3a2416;border-radius:3px;vertical-align:middle;margin-left:4px;position:relative;overflow:hidden}
+#ccsh .bar i{position:absolute;left:0;top:0;bottom:0;background:#d9a35a}
+#ccsh .bar:after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:#fff9}
+#ccsh .sg{font-weight:bold;padding:2px 6px;border-radius:3px}
+#ccsh .s-buy{background:#1f6b2e;color:#fff}#ccsh .s-sell{background:#9b2a1c;color:#fff}#ccsh .s-wait{background:#6b5a1f;color:#fff}
+#ccsh .ft{display:flex;flex-wrap:wrap;gap:12px;padding:6px 8px;border-top:1px solid #5a3a22;color:#d9b48a}
+#ccsh .ft b{color:#fff}
+#ccsh.min .opt,#ccsh.min .bd,#ccsh.min .ft,#ccsh.min .top{display:none}
+#ccsh canvas{vertical-align:middle}`;
+const el=document.createElement('div');el.id='ccsh';
+el.innerHTML=`<style>${css}</style>
+<div class="hd"><b>Cookie · assistant</b><span id="ccsh-tick"></span><button data-a="serial" id="ccsh-ser" title="Envoyer les cours à un ESP32 en Wi-Fi">ESP32 (Wi-Fi)</button><button data-a="min" title="Réduire">–</button><button data-a="close" title="Masquer (relance le favori pour réafficher)">×</button></div>
+<div class="game" id="ccsh-game"></div>
+<div class="opt"><label title="Le panneau conseille d'acheter quand la simulation prévoit au moins ce gain, frais compris">Acheter si gain espéré ≥ <input type="number" id="ccsh-edge" min="1" max="200"> %</label><label><input type="checkbox" id="ccsh-not"> Notifications</label><label>Trier <select id="ccsh-sort"><option value="sig">Signal</option><option value="er">Gain espéré</option><option value="ratio">% du repos</option><option value="id">Ordre du jeu</option></select></label><span class="mu">Simulation : 300 futurs possibles par bien, sur 2 h</span><span class="mu" id="ccsh-topic"></span></div>
+<div class="top" id="ccsh-top"></div>
+<div class="bd"><table><thead><tr><th>Bien</th><th>Cours</th><th>% repos</th><th>Historique</th><th>Tendance</th><th title="Prix médian prévu dans 5 minutes, et chance de hausse">Dans 5 min</th><th title="Si tu achètes maintenant : prix de revente visé, gain moyen frais compris, durée moyenne">Plan d'achat</th><th>Stock</th><th>Prix moyen</th><th>+/-</th><th title="Si tu gardes : gain moyen espéré en plus du cours actuel">Garder rapporte</th><th>Signal</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="ft"></div>`;
+document.body.appendChild(el);
+let quiet=MODE!=='full';if(quiet)el.style.display='none';
+const $=s=>el.querySelector(s);
+const tb=$('tbody');
+if(st.min)el.classList.add('min');
+function place(){if(st.x!==null){el.style.left=st.x+'px';el.style.top=st.y+'px';el.style.right='auto'}}
+place();
+$('#ccsh-edge').value=st.edge;$('#ccsh-not').checked=st.notify;$('#ccsh-sort').value=st.sort;
+el.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='ccsh-edge')st.edge=+t.value||10;
+ if(t.id==='ccsh-not')st.notify=t.checked;
+ if(t.id==='ccsh-sort'){st.sort=t.value;order=''}
+ save();run()});
+el.addEventListener('keydown',e=>e.stopPropagation());
+el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,M=Game.Objects.Bank.minigame;
+ if(a==='min'){st.min=!st.min;el.classList.toggle('min',st.min);save()}
+ if(a==='close')el.style.display='none';
+ if(a==='buy'&&M){M.buyGood(+b.dataset.id,10000);run()}
+ if(a==='sell'&&M){M.sellGood(+b.dataset.id,10000);run()}
+ if(a==='serial')toggleSerial()});
+let drag=null;const hd=$('.hd');
+const pt=e=>e.touches?e.touches[0]:e;
+const down=e=>{if(e.target.closest('button'))return;const p=pt(e),r=el.getBoundingClientRect();drag={dx:p.clientX-r.left,dy:p.clientY-r.top};e.preventDefault()};
+const move=e=>{if(!drag)return;const p=pt(e);st.x=Math.max(0,Math.min(innerWidth-80,p.clientX-drag.dx));st.y=Math.max(0,Math.min(innerHeight-30,p.clientY-drag.dy));place()};
+const up=()=>{if(drag){drag=null;save()}};
+hd.addEventListener('mousedown',down);hd.addEventListener('touchstart',down,{passive:false});
+addEventListener('mousemove',move);addEventListener('touchmove',move,{passive:true});
+addEventListener('mouseup',up);addEventListener('touchend',up);
+
+/* ---- Envoi Wi-Fi : MQTT minimal sur WebSocket sécurisé (broker public HiveMQ) ---- */
+if(/^[a-z0-9_\/-]{6,60}$/i.test(TOPIC))st.topic=TOPIC;
+if(!st.topic){st.topic='ccbourse/'+Math.random().toString(36).slice(2,10);save()}
+const enc=new TextEncoder();
+const mstr=s=>{const b=enc.encode(s);return[b.length>>8,b.length&255,...b]};
+const mpkt=(h,body)=>{let n=body.length;const len=[];do{let d=n%128;n=Math.floor(n/128);if(n)d|=128;len.push(d)}while(n);return new Uint8Array([h,...len,...body])};
+let ping=null,wantWifi=false,told=false;
+function say(title,txt){try{Game.Notify(title,txt,[16,5],6)}catch(e){}}
+setTimeout(()=>wifiLabel(),0);
+function wifiLabel(){$('#ccsh-topic').textContent='Sujet ESP32 : '+st.topic;const b=$('#ccsh-ser');b.classList.toggle('on',!!writer);b.textContent=writer?'ESP32 : en ligne':wantWifi?'ESP32 : connexion…':'ESP32 (Wi-Fi)';b.title='Sujet MQTT : '+st.topic}
+function connectWifi(){
+ serial=new WebSocket('wss://broker.hivemq.com:8884/mqtt','mqtt');serial.binaryType='arraybuffer';
+ serial.onopen=()=>serial.send(mpkt(0x10,[...mstr('MQTT'),4,2,0,60,...mstr('ccb-'+Math.random().toString(36).slice(2,10))]));
+ serial.onmessage=e=>{const d=new Uint8Array(e.data);if(d[0]===0x20&&d[3]===0){writer=true;wifiLabel();lastSent=null;run();if(!told){told=true;say('Cookie écran : relié ✓','Code : '+st.topic)}}};
+ serial.onclose=()=>{writer=null;serial=null;clearInterval(ping);wifiLabel();if(wantWifi)setTimeout(()=>wantWifi&&!serial&&connectWifi(),5000)};
+ serial.onerror=()=>{if(!told){told=true;say('Cookie écran : relais injoignable','Le navigateur bloque la connexion. Code : '+st.topic)}};
+ clearInterval(ping);ping=setInterval(()=>{try{serial&&serial.readyState===1&&serial.send(new Uint8Array([0xC0,0]))}catch(e){}},30000);
+ wifiLabel()}
+function toggleSerial(){
+ if(wantWifi){wantWifi=false;try{serial&&serial.close()}catch(e){}serial=writer=null;wifiLabel();return}
+ wantWifi=true;connectWifi();if(quiet)say('Cookie écran lancé','Connexion à l’écran…')}
+function send(obj,sub){if(!writer||!serial||serial.readyState!==1)return;
+ try{serial.send(mpkt(0x31,[...mstr(st.topic+(sub||'')),...enc.encode(JSON.stringify(obj))]))}catch(e){console.warn('[Bourse] envoi :',e)}}
+
+/* ---- Suivi des achats et ventes ---- */
+function track(g,ov){const id=g.id,s=g.stock,p=seen[id];let c=st.cost[id],dirty=false;
+ if(p===undefined){if(s===0){if(c){delete st.cost[id];dirty=true}}else if(!c||c.u||c.q!==s){st.cost[id]={u:1};dirty=true}}
+ else if(s!==p){dirty=true;
+  if(s<p&&c&&!c.u){const k=p-s,gain=k*g.val-c.s*k/c.q;st.real+=gain;session+=gain}
+  if(s===0)delete st.cost[id];
+  else if(s>p){const k=s-p;if(p===0)st.cost[id]={q:s,s:s*g.val*ov};else if(c&&!c.u){c.q+=k;c.s+=k*g.val*ov}else st.cost[id]={u:1}}
+  else if(c&&!c.u){c.s*=s/c.q;c.q=s}}
+ seen[id]=s;return dirty}
+function mkRow(g){const tr=document.createElement('tr');
+ tr.innerHTML='<td><b></b> <span class="mu"></span></td><td></td><td></td><td><canvas width="64" height="18"></canvas></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td><span class="sg"></span></td><td><button data-a="buy" data-id="'+g.id+'" title="Acheter le maximum possible">Achat max</button> <button data-a="sell" data-id="'+g.id+'" title="Vendre tout le stock">Tout vendre</button></td>';
+ tr.querySelector('b').textContent=g.symbol;tr.querySelector('.mu').textContent=g.name;
+ return{tr,c:[...tr.children],cv:tr.querySelector('canvas')}}
+function spark(cv,vals,rest){const x=cv.getContext('2d'),w=cv.width,h=cv.height,v=vals.slice().reverse();x.clearRect(0,0,w,h);if(v.length<2)return;
+ const lo=Math.min(...v,rest),hi=Math.max(...v,rest),Y=t=>h-1-(t-lo)/((hi-lo)||1)*(h-2);
+ x.strokeStyle='#fff4';x.setLineDash([2,2]);x.beginPath();x.moveTo(0,Y(rest));x.lineTo(w,Y(rest));x.stroke();x.setLineDash([]);
+ x.strokeStyle=v[v.length-1]>=v[0]?'#7ee08a':'#ff7d6b';x.beginPath();v.forEach((t,i)=>{const px=i/(v.length-1)*w;i?x.lineTo(px,Y(t)):x.moveTo(px,Y(t))});x.stroke()}
+const LABEL={B:'Acheter',C:'Compléter',S:'Vendre',H:'Garder',W:'Attendre','':''};
+const CLS={B:'s-buy',C:'s-buy',S:'s-sell',W:'s-wait'};
+function decide(g,a,r,max,gain){
+ const edge=st.edge/100;
+ if(!a){ // en attendant la simulation : règle simple
+  if(g.stock>0&&r>=st.sell)return'S';if(g.stock<max&&r<=st.buy)return g.stock?'C':'B';return g.stock?'H':''}
+ const good=a.buy.er>=edge,cheaper=a.m5<g.val*0.95;
+ if(g.stock>0&&a.hold.er<0.02)return'S';
+ if(g.stock<max&&good)return cheaper?'W':(g.stock?'C':'B');
+ return g.stock?'H':'';
+}
+function runMarket(){
+ const B=Game.Objects.Bank,M=B.minigame;
+ if(!M||!M.goodsById){tb.innerHTML='<tr><td colspan="13" class="mu">La Bourse n’est pas encore disponible : monte la Banque au niveau 1 avec un morceau de sucre, puis ouvre le mini-jeu.</td></tr>';order='';rows&&Object.keys(rows).forEach(k=>delete rows[k]);$('#ccsh-tick').textContent='';return null}
+ schedule(M);
+ let gs=M.goodsById.filter(g=>g&&!g.hidden&&g.active);if(!gs.length)gs=M.goodsById.filter(g=>g&&!g.hidden);
+ const ov=1+0.01*(20*Math.pow(0.95,M.brokers||0)),cps=Game.cookiesPsRawHighest||0;
+ let dirty=false,tot=0,lat=0,latKnown=false;
+ const data=gs.map(g=>{
+  dirty=track(g,ov)||dirty;
+  const rest=M.getRestingVal(g.id),r=g.val/rest*100,max=M.getGoodMaxStock(g),c=st.cost[g.id],a=AN[g.id];
+  const avg=c&&!c.u&&c.q?c.s/c.q:null,gain=avg?(g.val/avg-1)*100:null;
+  const k=decide(g,a,r,max,gain);
+  tot+=g.stock*g.val;if(avg){lat+=g.stock*g.val-c.s;latKnown=true}
+  return{g,rest,r,max,avg,gain,a,k,er:a?a.buy.er:-9}});
+ if(dirty)save();
+ const W={S:0,B:1,C:2,W:3,H:4,'':5};
+ if(st.sort==='ratio')data.sort((a,b)=>a.r-b.r);
+ if(st.sort==='er')data.sort((a,b)=>b.er-a.er);
+ if(st.sort==='sig')data.sort((a,b)=>W[a.k]-W[b.k]||b.er-a.er);
+ const key=data.map(d=>d.g.id).join(',');
+ if(key!==order){if(order==='')tb.innerHTML='';data.forEach(d=>{rows[d.g.id]=rows[d.g.id]||mkRow(d.g);tb.appendChild(rows[d.g.id].tr)});
+  Object.keys(rows).forEach(id=>{if(!data.some(d=>d.g.id==id))rows[id].tr.remove()});order=key}
+ data.forEach(d=>{const g=d.g,R2=rows[g.id],c=R2.c,vals=g.vals||[],a=d.a;
+  c[1].textContent=fmt(g.val);c[1].className=g.d>=0?'up':'dn';c[1].title='Élan : '+(g.d>=0?'+':'')+g.d.toFixed(2)+' $/min';
+  c[2].innerHTML=d.r.toFixed(0)+'%<span class="bar"><i style="width:'+Math.min(d.r/2,100).toFixed(1)+'%"></i></span>';c[2].title='Valeur de repos : '+fmt(d.rest);
+  spark(R2.cv,vals,d.rest);R2.cv.title=vals.length?'Min '+fmt(Math.min(...vals))+' · Max '+fmt(Math.max(...vals))+' (dernière heure)':'';
+  c[4].textContent=ARR[g.mode]+' '+MODES[g.mode]+(g.dur!=null?' · ~'+g.dur+' min':'');c[4].className=(g.mode===1||g.mode===3)?'up':(g.mode===2||g.mode===4)?'dn':'mu';
+  if(a){c[5].textContent=fmt(a.m5)+' · ▲'+Math.round(a.pUp5*100)+'%';c[5].className=a.m5>=g.val?'up':'dn';c[5].title='80 % de chances entre '+fmt(a.lo5)+' et '+fmt(a.hi5);
+   c[6].textContent='→ '+fmt(a.buy.target)+' · '+pc(a.buy.er)+' · ~'+Math.round(a.buy.et)+' min';c[6].className=a.buy.er>=st.edge/100?'up':a.buy.er<0?'dn':'mu';c[6].title='Cible atteinte dans '+Math.round(a.buy.p*100)+' % des cas (sinon revente au bout de 2 h)';
+   c[10].textContent=g.stock?pc(a.hold.er)+' (vise '+fmt(a.hold.target)+')':'';c[10].className=a.hold.er>=0.02?'up':'dn'}
+  else{c[5].textContent='calcul…';c[5].className='mu';c[6].textContent='';c[10].textContent=''}
+  c[7].textContent=g.stock+' / '+d.max;
+  c[8].textContent=d.avg?fmt(d.avg):(g.stock?'?':'');
+  c[9].textContent=d.gain!==null?(d.gain>0?'+':'')+d.gain.toFixed(0)+'%':'';c[9].className=d.gain===null?'':d.gain>=0?'up':'dn';
+  const sg=c[11].firstChild;sg.textContent=LABEL[d.k];sg.className='sg '+(CLS[d.k]||'');
+  sg.title=d.k==='W'?'Bonne affaire, mais le prix devrait encore baisser dans les 5 prochaines minutes':d.k==='S'?'Garder ne rapporte plus assez : vendre maintenant':'';
+  if(a&&!quiet&&st.notify&&sig[g.id]!==undefined&&sig[g.id]!==d.k&&(d.k==='B'||d.k==='S')){try{Game.Notify('Bourse : '+LABEL[d.k]+' '+g.symbol,g.name+' à '+fmt(g.val)+(a&&d.k==='B'?' · gain espéré '+pc(a.buy.er):''),g.icon,6)}catch(e){}}
+  if(a)sig[g.id]=d.k});
+ const buys=data.filter(d=>d.k==='B'||d.k==='C').sort((a,b)=>b.er-a.er).slice(0,3),sells=data.filter(d=>d.k==='S');
+ $('#ccsh-top').innerHTML='<span>À acheter : '+(buys.length?buys.map(d=>'<b>'+d.g.symbol+'</b> '+pc(d.a?d.a.buy.er:0)+' (~'+(d.a?Math.round(d.a.buy.et):'?')+' min)').join(' · '):'<span class="mu">rien d’intéressant</span>')+'</span><span>À vendre : '+(sells.length?sells.map(d=>'<b>'+d.g.symbol+'</b>').join(' · '):'<span class="mu">rien</span>')+'</span>';
+ const fps=Game.fps||30,left=M.secondsPerTick&&M.tickT!=null?Math.max(0,Math.ceil((fps*M.secondsPerTick-M.tickT)/fps)):null;
+ $('#ccsh-tick').textContent=left!==null?'Prochain cours dans '+left+' s':'';
+ const B2=(typeof Beautify==='function')?Beautify:(n=>Math.round(n));
+ $('.ft').innerHTML='<span>Portefeuille : <b>'+fmt(tot)+'</b> ≈ <b>'+B2(tot*cps)+'</b> cookies</span>'+(latKnown?'<span>Latent : <b class="'+(lat>=0?'up':'dn')+'">'+(lat>=0?'+':'')+fmt(lat)+'</b></span>':'')+'<span>Réalisé : session <b class="'+(session>=0?'up':'dn')+'">'+fmt(session)+'</b> · total <b>'+fmt(st.real)+'</b></span><span>Banque niv. <b>'+B.level+'</b> · courtiers <b>'+(M.brokers||0)+'</b> · frais <b>'+((ov-1)*100).toFixed(1)+'%</b></span><span class="mu">$1 = 1 s de ta meilleure production brute</span>';
+ const now=sells.slice(0,3).map(d=>({s:d.g.symbol,a:'S'})).concat(buys.map(d=>({s:d.g.symbol,a:'B'}))).slice(0,3);
+ const soon=[];
+ data.forEach(d=>{const a=d.a;if(!a)return;
+  if(d.k==='H'&&a.hold.p>=0.5&&a.hold.t)soon.push({s:d.g.symbol,a:'S',m:Math.max(1,Math.round(a.hold.t))});
+  if(d.k==='W'&&a.dipT>0)soon.push({s:d.g.symbol,a:'B',m:Math.max(1,Math.round(a.dipT))})});
+ soon.sort((x,y)=>x.m-y.m);
+ const all=data.slice().sort((a,b)=>a.g.id-b.g.id).map(d=>{const a=d.a,o={s:d.g.symbol,n:clean(d.g.name),v:+d.g.val.toFixed(2),r:d.rest,m:d.g.mode,d:d.g.dur,q:d.g.stock,x:d.max,a:d.k,c:(d.g.vals||[]).slice(0,40).reverse().map(v=>+v.toFixed(2))};
+  if(d.avg)o.pm=+d.avg.toFixed(2);
+  if(a){o.f=+a.m5.toFixed(2);o.lo=+a.lo5.toFixed(2);o.hi=+a.hi5.toFixed(2);o.u=Math.round(a.pUp5*100);o.e=Math.round(a.buy.er*100);o.tg=+a.buy.target.toFixed(2);o.mn=Math.round(a.buy.et);if(d.g.stock){o.h=Math.round(a.hold.er*100);o.ht=+a.hold.target.toFixed(2)}}
+  return o});
+ return{_all:all,now,soon:soon.slice(0,3),t:left,lv:B.level,pf:+tot.toFixed(2),pl:+lat.toFixed(2),rs:+session.toFixed(2),rt:+st.real.toFixed(2),ck:big(tot*cps),
+   top:buys.map(d=>d.g.symbol),sell:sells.map(d=>d.g.symbol),
+   g:data.filter(d=>d.g.stock>0||buys.includes(d)||sells.includes(d)).sort((a,b)=>a.g.id-b.g.id).map(d=>{const a=d.a;return{s:d.g.symbol,v:+d.g.val.toFixed(2),r:d.rest,p:Math.round(d.r),m:d.g.mode,d:d.g.dur,q:d.g.stock,x:d.max,
+    f:a?+a.m5.toFixed(2):null,u:a?Math.round(a.pUp5*100):null,e:a?Math.round(a.buy.er*100):null,tg:a?+a.buy.target.toFixed(2):null,mn:a?Math.round(a.buy.et):null,h:a&&d.g.stock?Math.round(a.hold.er*100):null,pm:d.avg?+d.avg.toFixed(2):null,a:d.k}})};
+}
+/* ---- Le reste du jeu : production, meilleur achat, alertes ---- */
+const SUF=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc','Ud','Dd','Td','Qad','Qid','Sxd','Spd','Ocd','Nod','Vg'];
+function big(n){n=+n||0;if(n<1000)return n<10?n.toFixed(1).replace(/\.0$/,''):String(Math.round(n));let i=0;while(n>=1000&&i<SUF.length-1){n/=1000;i++}return(n<10?n.toFixed(2):n<100?n.toFixed(1):Math.round(n))+SUF[i]}
+function dur(s){s=Math.max(0,Math.round(s));if(s<60)return s+' s';if(s<3600)return Math.floor(s/60)+' min'+(s<600&&s%60?' '+(s%60)+' s':'');if(s<86400)return Math.floor(s/3600)+' h '+String(Math.floor(s%3600/60)).padStart(2,'0');return Math.floor(s/86400)+' j '+Math.floor(s%86400/3600)+' h'}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clean=s=>String(s||'').replace(/<[^>]*>/g,'').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[^\x20-\xFF]/g,'').slice(0,40);
+let BB=[],BB10=[],bbT=0;
+function bestBuys(){
+ if(typeof Game.CalculateGains!=='function'||Game.OnAscend)return BB;
+ const W=Game.Win,hi=Game.cookiesPsRawHighest,base=Game.cookiesPs,out=[];
+ Game.Win=function(){};
+ try{
+  for(const b of Game.ObjectsById){if(!b||b.locked)continue;
+   const p=b.getPrice();let g=0;
+   b.amount++;Game.BuildingsOwned++;
+   try{Game.CalculateGains();g=Game.cookiesPs-base}catch(e){}
+   b.amount--;Game.BuildingsOwned--;
+   if(g>0)out.push({n:clean(b.dname||b.name),p,g,k:'b',o:b.amount})}
+  for(const u of (Game.UpgradesInStore||[])){if(!u||u.bought||u.pool==='toggle'||u.pool==='tech'||u.pool==='debug')continue;
+   const p=u.getPrice();let g=0;
+   u.bought=1;
+   try{Game.CalculateGains();g=Game.cookiesPs-base}catch(e){}
+   u.bought=0;
+   if(g>0)out.push({n:clean(u.dname||u.name),p,g,k:'u'})}
+ }finally{try{Game.CalculateGains()}catch(e){}Game.Win=W;Game.cookiesPsRawHighest=hi}
+ const cps=Math.max(Game.cookiesPs,1e-9),have=Game.cookies;
+ out.forEach(o=>{o.pay=o.p/o.g;o.wait=Math.max(0,o.p-have)/cps;o.pp=o.wait+o.pay});
+ out.sort((a,b)=>a.pp-b.pp);
+ BB10=out.slice(0,8);
+ return BB=out.slice(0,3);
+}
+/* ---- v8 : Noël, sucre, ascension, gains Bourse, succès ---- */
+const txt=s=>String(s||'').replace(/<[^>]*>/g,'').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[^\x0A\x20-\xFF]/g,'');
+const cv=s=>'#3ccf6e '+s+'#',cr=s=>'#ff5a4a '+s+'#',co=s=>'#ffd08a '+s+'#';
+const un=n=>{const u=Game.Upgrades[n];return u?txt(u.dname||u.name):n};
+function conseils(cps,asc){
+ const out={},fps=Game.fps||30,cpsS=Math.max(cps,1e-9),have=Game.cookies;
+ const quand=p=>have>=p?cv('dispo maintenant'):'dispo dans '+dur((p-have)/cpsS);
+ try{if(Game.season==='christmas'){
+  const L=Game.santaLevel||0,names=Game.santaLevels||[];let s='Noël en cours';
+  if(Game.seasonT>0)s+=' (encore '+dur(Game.seasonT/fps)+')';
+  s+='\nPère Noël niv. '+(L+1)+'/15'+(names[L]?' : '+txt(names[L]):'');
+  if(L<14){const p=Math.pow(L+1,L+1);s+='\nNiveau suivant : '+big(p)+' · '+quand(p)}else s+='\n'+cv('Père Noël au max !');
+  const sd=Game.GetHowManySantaDrops?Game.GetHowManySantaDrops():0,rd=Game.GetHowManyReindeerDrops?Game.GetHowManyReindeerDrops():0;
+  s+='\nCadeaux du Père Noël : '+sd+'/14 · biscuits de renne : '+rd+'/7';
+  s+='\nRennes attrapés : '+(Game.reindeerClicked||0);
+  const nx=(Game.UpgradesInStore||[]).filter(u=>u&&!u.bought&&((Game.santaDrops||[]).includes(u.name)||(Game.reindeerDrops||[]).includes(u.name)||u.name==="Santa's dominion"));
+  if(nx.length)s+='\n'+co(nx.length+' amélioration'+(nx.length>1?'s':'')+' de Noël en boutique');
+  s+='\nLe Père Noël se clique en bas à gauche du grand cookie.';
+  out.no=s;
+ }else{const f=Game.Upgrades['Festive biscuit'];out.no='Pas de Noël en ce moment'+(f&&f.unlocked&&!f.bought?'\nAchète "'+un('Festive biscuit')+'" pour le lancer':'')}}catch(e){out.no='-'}
+ try{if(Game.canLumps()){
+  const mg=[['Farm','le Jardin'],['Bank','la Bourse'],['Temple','le Panthéon'],['Wizard tower','le Grimoire']];
+  const miss=mg.filter(([b])=>Game.Objects[b]&&Game.Objects[b].level<1);
+  let s=Game.lumps+' morceau'+(Game.lumps>1?'x':'')+' de sucre\n';
+  if(miss.length){const [b,n]=miss[0],o=Game.Objects[b];s+='Prochain : '+co('niveau 1 de '+txt(o.dname||o.name))+'\npour débloquer '+n+' (1 sucre)';
+   if(miss.length>1)s+='\nEnsuite : '+miss.slice(1).map(([b2])=>txt(Game.Objects[b2].dname||b2)).join(', ')}
+  else{const o=Game.Objects.Bank;s+=cv('Tous les mini-jeux sont débloqués')+'\nConseil : monte la '+txt(o.dname||'Banque')+' (niv. '+o.level+', coûte '+(o.level+1)+' sucres)\ncours plus hauts = Bourse plus rentable'}
+  const ty=['','peut en donner 2','DORÉ','charnu','caramélisé'][Game.lumpCurrentType||0];if(ty)s+='\nSucre qui pousse : '+co(ty);
+  out.su=s;
+ }else out.su='Le sucre arrive à 1 milliard de cookies cuits'}catch(e){out.su='-'}
+ try{const pr=Math.floor(Game.prestige||0),g=asc||0;let s='Prestige actuel : '+big(pr)+'\nGain si tu remets à zéro : +'+big(g);
+  if(pr===0)s+=g>=365?'\n'+cv('Bon moment pour la 1re ascension !'):'\nAttends au moins +365 ('+Math.floor(g*100/365)+' % du chemin)';
+  else s+=g>=pr?'\n'+cv('Bon moment : ça double ton prestige'):'\nAttends encore ('+Math.floor(g*100/Math.max(pr,1))+' % du doublement)';
+  s+='\n'+cr('Attention : remet bâtiments et cookies à zéro');out.as=s}catch(e){out.as='-'}
+ try{const B=Game.Objects.Bank,M=B&&B.minigame;if(M){
+  const n=M.brokers||0,mx=M.getMaxBrokers?M.getMaxBrokers():0,fr=20*Math.pow(0.95,n),p=M.getBrokerPrice?M.getBrokerPrice():0,pf=M.profit||0;
+  let s='Bénéfice total : '+(pf<0?cr('-'+big(-pf)+' $'):cv('+'+big(pf)+' $'))+' (= '+big(Math.abs(pf)*(Game.cookiesPsRawHighest||0))+' cookies)';
+  s+='\nCourtiers : '+n+'/'+mx+' · frais '+fr.toFixed(1)+' %';
+  if(n<mx)s+='\nEngager 1 courtier : '+big(p)+' · '+quand(p)+'\npuis frais '+(20*Math.pow(0.95,n+1)).toFixed(1)+' % (bouton Engager)';
+  else s+='\n'+(mx?cv('Courtiers au max'):'Plus de grand-mères = plus de courtiers');
+  out.bo=s}else out.bo='Pas de Bourse'}catch(e){out.bo='-'}
+ try{const c=[];
+  for(const b of Game.ObjectsById){if(!b||b.locked||!b.tieredAchievs)continue;
+   for(const tr in b.tieredAchievs){const a=b.tieredAchievs[tr],T=Game.Tiers[tr];if(!a||a.won||!T)continue;const need=T.achievUnlock-b.amount;if(need<=0)continue;
+    const p=b.getSumPrice?b.getSumPrice(need):0;c.push({t:need+' '+txt(b.dname||b.name)+' de plus (pour '+T.achievUnlock+')',p});break}}
+  for(const a of (Game.BankAchievements||[])){if(!a.won){const p=a.threshold-(Game.cookiesEarned||0);if(p>0)c.push({t:'Cuire '+big(a.threshold)+' cookies',p,cook:1});break}}
+  c.sort((x,y)=>x.p-y.p);
+  let s='Succès : '+(Game.AchievementsOwned||0)+' / '+(Game.AchievementsN||0)+'\nLes plus proches :';
+  c.slice(0,3).forEach(o=>{s+='\n- '+o.t+'\n   '+(o.cook?'dans '+dur(o.p/cpsS):'coût '+big(o.p)+' · '+quand(o.p))});
+  out.ac=s}catch(e){out.ac='-'}
+ return out;
+}
+function runGame(){
+ const fps=Game.fps||30,now=Date.now();
+ if(now-bbT>5000){bbT=now;try{bestBuys()}catch(e){console.warn('[Assistant] meilleur achat :',e)}}
+ const cps=Game.cookiesPs*(1-(Game.cpsSucked||0)),al=[];
+ (Game.shimmers||[]).forEach(s=>{const sec=Math.ceil((s.life||0)/fps);
+  if(s.type==='golden')al.push({k:s.wrath?'WR':'GC',t:s.wrath?'Cookie de colère':'Cookie doré',s:sec});
+  else if(s.type==='reindeer')al.push({k:'RD',t:'Renne',s:sec})});
+ const buffs=Object.values(Game.buffs||{}).map(b=>({n:clean(b.dname||b.name),s:Math.ceil((b.time||0)/fps),c:b.multCpS||1,k:b.multClick||1}));
+ const strong=buffs.filter(b=>b.c>=2||b.k>=2);
+ strong.forEach(b=>al.push({k:'BF',t:b.n+(b.c>=2?' x'+big(b.c):'')+(b.k>=2?' clic x'+big(b.k):''),s:b.s}));
+ {const tm=strong.reduce((m,b)=>m*b.c*b.k,1);
+  if(strong.length>=2||strong.some(b=>b.k>=2)){al.unshift({k:'CB',t:'x'+big(tm)+' : CLIQUE vite sur le grand cookie !',s:Math.min(...strong.map(b=>b.s))})}}
+ let lump=null;try{if(Game.canLumps()){const age=now-Game.lumpT;lump={n:Game.lumps,ripe:Math.max(0,(Game.lumpRipeAge-age)/1000),mat:Math.max(0,(Game.lumpMatureAge-age)/1000)};if(lump.ripe<=0)al.push({k:'LP',t:'Sucre mûr : récolte !',s:0})}}catch(e){}
+ const G=Game.Objects['Wizard tower']&&Game.Objects['Wizard tower'].minigame;let mana=null;
+ if(G){mana={m:Math.floor(G.magic),M:G.magicM};let cost=null;try{cost=G.getSpellCost(G.spells['hand of fate'])}catch(e){}
+  if(cost!=null&&G.magic>=cost&&strong.some(b=>b.c>=7||b.k>=2))al.unshift({k:'CB',t:'Lance Force du destin maintenant !',s:Math.min(...strong.map(b=>b.s))});
+  else if(G.magic>=G.magicM-0.5)al.push({k:'MN',t:'Mana pleine',s:0})}
+ const P=Game.Objects.Farm&&Game.Objects.Farm.minigame;let ripe=0;
+ if(P&&P.plot){P.plot.forEach(row=>row.forEach(c=>{if(c&&c[0]>0){const pl=P.plantsById[c[0]-1];if(pl&&c[1]>=pl.mature)ripe++}}));if(ripe)al.push({k:'GD',t:ripe+' plante'+(ripe>1?'s':'')+' mûre'+(ripe>1?'s':''),s:0})}
+ let wr=0,wrS=0;(Game.wrinklers||[]).forEach(w=>{if(w.phase>0){wr++;wrS+=w.sucked||0}});
+ let asc=null;try{asc=Math.floor(Game.HowMuchPrestige(Game.cookiesReset+Game.cookiesEarned))-Math.floor(Game.HowMuchPrestige(Game.cookiesReset))}catch(e){}
+ const bb=BB.map(o=>({n:o.n,u:o.k==='u'?1:0,pay:Math.round(o.pay),w:Math.round(o.wait),p:big(o.p)}));
+ const bdg=al.map(a=>'<span class="al">'+esc(a.t)+(a.s?' · '+dur(a.s):'')+'</span>').join('');
+ $('#ccsh-game').innerHTML='<span>Production <b>'+big(cps)+'/s</b> · cookies <b>'+big(Game.cookies)+'</b></span><span class="bb">Meilleur achat : '+(bb.length?'<b>'+esc(bb[0].n)+'</b> ('+bb[0].p+') rentable en '+dur(bb[0].pay)+(bb[0].w?' · dispo dans '+dur(bb[0].w):' · <b class="up">dispo</b>'):'<span class="mu">calcul…</span>')+'</span>'+(lump?'<span>Sucre '+(lump.ripe>0?'mûr dans '+dur(lump.ripe):'<b class="up">prêt</b>')+'</span>':'')+(mana?'<span>Mana '+mana.m+'/'+mana.M+'</span>':'')+(asc?'<span>Ascension : +'+big(asc)+' niv.</span>':'')+bdg;
+ const bs=$('#ccsh-game .bb');if(bs)bs.title=BB.map((o,i)=>(i+1)+'. '+o.n+' : rentable en '+dur(o.pay)+(o.wait?', dispo dans '+dur(o.wait):'')).join('\n');
+ return{cps:big(cps),ck:big(Game.cookies),bb,al:al.map(a=>({k:a.k,t:clean(a.t),s:a.s})),lp:lump?Math.round(lump.ripe):null,ln:lump?lump.n:null,mn:mana?[mana.m,mana.M]:null,gd:ripe,wr,wrs:big(wrS*1.1),asc:asc?big(asc):null,sea:Game.season||'',ach:BB10.map(o=>({n:o.n,u:o.k==='u'?1:0,o:o.o,p:big(o.p),g:big(o.g),pay:Math.round(o.pay),w:Math.round(o.wait)})),cs:conseils(cps,asc),nu:(Game.UpgradesInStore||[]).filter(u=>u&&u.canBuy&&u.canBuy()&&u.pool!=='toggle').length};
+}
+function run(){
+ let jg=null,m=null;
+ try{jg=runGame()}catch(e){console.error('[Assistant] jeu :',e)}
+ try{m=runMarket()}catch(e){console.error('[Assistant] bourse :',e)}
+ const all=m&&m._all;if(m)delete m._all;
+ if(writer){const msg=Object.assign({},m||{},{j:jg});const j=JSON.stringify(msg),now=Date.now();if(j!==lastSent||now-lastT>4000){lastSent=j;lastT=now;send(msg)}
+  if(all){const c={t:m.t,g:all},cj=JSON.stringify(c);if(cj!==lastC||now-lastCT>15000){lastC=cj;lastCT=now;send(c,'/c')}}}
+}
+window.__ccsh={show(){quiet=false;el.style.display=''},toggle(){const h=el.style.display==='none';el.style.display=h?'':'none';if(h)quiet=false}};
+run();setInterval(run,1000);
+toggleSerial();
+})();</script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -211,6 +618,14 @@ function drawMarket(){
 }
 $('mk').addEventListener('click',e=>{const r=e.target.closest('.g');if(!r)return;const s=r.dataset.s;openSet.has(s)?openSet.delete(s):openSet.add(s);r.classList.toggle('open')});
 
+/* bouton : code pour le jeu, toujours avec le même code que cette page */
+$('cbtn').addEventListener('click',async()=>{
+ const code=$('tool').textContent.trim().replace('%%MODE%%','screen').replace('%%TOPIC%%',TOPIC);
+ try{await navigator.clipboard.writeText(code);$('cmsg').textContent='Copié ! Va le coller dans la console du jeu.'}
+ catch(e){const b=$('cbox');b.style.display='block';b.value=code;b.focus();b.select();$('cmsg').textContent='Copie auto refusée : le code est sélectionné ci-dessous, fais Ctrl+C.'}
+});
+function plug(){const age=last?(Date.now()-last)/1000:1e9;const show=age>20;$('plug').style.display=show?'block':'none';$('plugT').textContent=last?'Le jeu ne répond plus : relance le code':'Brancher le jeu (sur l\'ordi)'}
+setInterval(plug,1000);plug();
 window.__test={feed:(m,c)=>{if(m){main=m;last=Date.now();drawMain()}if(c){mkt=c;drawMarket()}}};
 connect();
 }
