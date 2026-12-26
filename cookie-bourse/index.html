@@ -74,7 +74,7 @@ h2{font-size:13px;font-weight:700;color:var(--or);margin:22px 4px 8px;letter-spa
 <div id="info" style="margin-top:10px">
  <div><b id="tick">—</b><span>prochain cours</span></div>
  <div><b id="sess">—</b><span>gain session</span></div>
- <div><b id="pf">—</b><span>portefeuille</span></div>
+ <div><b id="pf">—</b><span id="pfc">actions en stock</span></div>
 </div>
 <h2>MES ACTIONS</h2>
 <div class="card" id="pos"><div class="mu">—</div></div>
@@ -569,7 +569,7 @@ function drawMain(){
    :'<div id="idle" class="gd">ATTENDS</div><div class="mu">Rien de bon à faire pour l\'instant</div>';
   $('soon').innerHTML=(o.soon||[]).length?o.soon.map(a=>{const b=a.a==='B';return'<div class="act"><span class="ic '+(b?'up':'dn')+'" style="font-size:22px">'+(b?'▲':'▼')+'</span><div><div class="t" style="font-size:19px">'+esc(a.s)+'</div><div class="d">'+(b?'achète':'vends')+' dans ~'+(a.m|0)+' min</div></div></div>'}).join(''):'<div class="mu">Rien de prévu dans les 30 prochaines minutes</div>';
   const rs=+o.rs||0;$('sess').innerHTML='<span class="'+(rs>=0?'up':'dn')+'">'+(rs>=0?'+':'-')+'$'+Math.abs(rs).toFixed(0)+'</span>';
-  $('pf').textContent='$'+(+o.pf||0).toFixed(0);
+  $('pf').textContent='$'+Math.round(+o.pf||0).toLocaleString('fr-FR');$('pfc').textContent=o.ck?'≈ '+o.ck+' cookies':'actions en stock';
   const P=G.filter(g=>g.q>0);
   $('pos').innerHTML=P.length?P.map(g=>{const gain=g.pm!=null?(g.v/g.pm-1)*100:null;return'<div class="pos"><span><b>'+esc(g.s)+'</b> × '+g.q+' à '+usd(g.v)+'</span><span>'+(gain!=null?'<span class="'+(gain>=0?'up':'dn')+'">'+pct(gain)+'</span> · ':'')+(g.a==='S'?'<b class="dn">VENDS</b>':'garde')+'</span></div>'}).join(''):'<div class="mu">Aucune action en stock</div>';
  }
