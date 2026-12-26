@@ -12,6 +12,7 @@ Tous nos jeux au même endroit : **https://9wsv9ngdft-cmd.github.io/jeux/** (une
 | Effet boule de neige | dépôt `boule-de-neige` |
 | Toits en fête | dépôt `toits-en-tete` |
 | La Relève (18+) | dépôt `la-releve` |
+| Bourse cookie (conseils Cookie Clicker en direct) | ici, `cookie-bourse/` |
 
 ## Ajouter un jeu
 
